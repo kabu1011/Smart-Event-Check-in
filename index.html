@@ -79,14 +79,12 @@ body.big .next .line{font-size:calc(clamp(44px,10vw,160px)*var(--z,1))}
 <script>
 // ★ 活動資訊：改這裡，報到頁和司儀頁都會跟著變
 const EVENT = {
-  title: '○○國小 114學年度 第一學期家長會',
-  info: '114年12月2日（三）下午 2:00　本校活動中心',
-  host: '○○國小家長會 主辦'
+  title: '新北市福瑞斯特國民中小學 115學年度 家長會會長交接儀式',
 };
 document.title = EVENT.title;
 
 // ★ 把下面這行換成你的 Apps Script 網頁應用程式網址（結尾是 /exec）
-const API = '貼上你的 /exec 網址';
+const API = 'https://script.google.com/macros/s/AKfycbz25JLpfVnc3jWHTp89NTWkHSKZEDOBMcpxYFvLDxRnmXv_aB30D4PQrkr7SwzraBfq/exec';
 
 const Q = new URLSearchParams(location.search);
 const PAGE = Q.get('page') === 'mc' ? 'mc' : 'checkin';
