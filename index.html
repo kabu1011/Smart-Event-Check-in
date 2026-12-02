@@ -88,6 +88,46 @@ body.big .next .line{font-size:calc(clamp(44px,10vw,160px)*var(--z,1))}
 #qrbox.on{display:block}
 #qr{display:inline-block}
 #qrurl{font-size:12px;word-break:break-all;margin-top:8px}
+
+/* ===== 單頁版面：整個畫面剛好一頁，不用捲動 ===== */
+html,body{min-height:100dvh}
+body{display:flex;flex-direction:column}
+#app{flex:1;display:flex;flex-direction:column;min-height:0}
+.ban{padding:max(14px,env(safe-area-inset-top)) 16px 34px;clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - 18px))}
+.ban .t{font-size:clamp(19px,min(6vw,3.6dvh),30px);line-height:1.25}
+.ban .i{margin-top:6px;font-size:clamp(13px,2.1dvh,16px)}
+.ban .h{margin-top:2px;font-size:clamp(12px,1.9dvh,14px)}
+.wrap{flex:1;display:flex;flex-direction:column;width:100%;max-width:520px;margin:0 auto;padding:2px 16px max(14px,env(safe-area-inset-bottom))}
+label{margin:8px 0 4px;font-size:14px}
+input{font-size:20px;padding:10px 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fd{min-width:0}
+.pv{flex:1;min-height:70px;margin-top:12px;padding:10px 14px 10px 18px;display:flex;flex-direction:column;justify-content:center}
+.pv .l{font-size:clamp(22px,min(7vw,4.2dvh),34px)}
+button.main{margin-top:10px;padding:13px;font-size:20px}
+.err{margin-top:6px;min-height:1.2em}
+.done{padding-top:0;margin:auto 0}
+body.stage #app{height:100dvh;overflow:hidden}
+.mc{flex:1;display:flex;flex-direction:column;min-height:0;width:100%;max-width:none;padding:0 clamp(10px,2vw,20px) max(10px,env(safe-area-inset-bottom))}
+.bar{padding:max(10px,env(safe-area-inset-top)) 0 8px;margin-bottom:10px;border-bottom-width:3px;gap:8px 16px}
+.evt{font-size:clamp(18px,min(3.4vw,4dvh),34px)}
+.evi{font-size:clamp(12px,2dvh,16px);margin-top:2px}
+.stat{font-size:14px}.stat b{font-size:20px}
+.ctl button.ghost{padding:6px 10px;font-size:14px}
+.next{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(12px,2.5dvh,28px) clamp(16px,3vw,34px);margin-bottom:10px;overflow:auto}
+.next .lbl{font-size:14px;margin-bottom:4px}
+.line{font-size:calc(min(6.4vw,7.5dvh)*var(--z,1))}
+.row .line{font-size:calc(clamp(16px,min(3vw,3.6dvh),26px)*var(--z,1))}
+.next .acts{margin-top:clamp(8px,2dvh,16px)}
+.queue{flex:0 1 auto;max-height:34dvh;overflow-y:auto;min-height:0}
+.queue h2{margin:4px 0 6px;font-size:14px}
+.row{margin-bottom:6px;padding:8px 12px}
+body.big .queue{display:none}
+body.big .next{min-height:0;flex:1}
+body.big .next .line{font-size:calc(min(10vw,17dvh)*var(--z,1))}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;padding:0}
+#qrbox{position:fixed;inset:0;margin:0;border-radius:0;z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#fff;cursor:pointer}
+#qrbox.on{display:flex}
 </style>
 </head>
 <body>
@@ -159,13 +199,13 @@ function guest() {
   setTimeout(paint, 3000);
   function form() {
     w.replaceChildren();
-    w.append($('h2', 'ft', '來賓報到'), $('p', 'sub', '填完按「報到」，司儀會立刻看到。'));
-    const f = {};
+    const f = {}, two = $('div', 'two');
     [['org', '單位 / 學校 / 機構', '例：○○國小、家長協會'], ['title', '職稱', '例：校長、會長、特助'], ['name', '姓名', '']].forEach(([k, l, ph]) => {
       const lb = $('label', '', l); lb.htmlFor = k;
       const i = $('input'); i.id = k; i.placeholder = ph; i.autocomplete = 'off'; i.maxLength = 40;
-      f[k] = i; w.append(lb, i);
+      f[k] = i; const fd = $('div', 'fd'); fd.append(lb, i); (k === 'org' ? w : two).append(fd);
     });
+    w.append(two);
     const pv = $('div', 'pv'), pt = $('div', 't', '司儀會這樣唸'), pl = $('div', 'l');
     pv.append(pt, pl);
     const upd = () => { pl.replaceChildren(); const a = [f.org.value, f.title.value].map(x => x.trim()).filter(Boolean).join(' ');
@@ -195,7 +235,7 @@ function guest() {
 function mc() {
   document.body.classList.add('stage');
   const box = $('div', 'mc'); app.append(box);
-  let data = [], seen = null, fresh = new Map(), editRow = null, zoom = 1;
+  let data = [], seen = null, fresh = new Map(), editRow = null, zoom = 1, qrOn = false;
   const say = r => [r.org, r.title].filter(Boolean).join(' ');
   function lineEl(r, blk) {
     const l = $('div', 'line' + (blk ? ' blk' : ''));
@@ -231,14 +271,16 @@ function mc() {
     const st = $('div', 'stat'); st.append('已報到 ', $('b', '', data.length), '　待唱名 ', $('b', '', todo.length));
     const mk = (t, f) => { const b = $('button', 'ghost', t); b.onclick = f; return b; };
     const zm = (d) => () => { zoom = Math.min(2.2, Math.max(.6, zoom + d)); document.documentElement.style.setProperty('--z', zoom); };
-    const qb = $('button', 'ghost', '顯示 QR code'); qb.onclick = () => document.getElementById('qrbox').classList.toggle('on');
+    const qb = $('button', 'ghost', '顯示 QR code'); qb.onclick = () => { qrOn = true; document.getElementById('qrbox').classList.add('on'); };
     const right = $('div', 'ctl'); right.append(st, mk('A−', zm(-.15)), mk('A+', zm(.15)), mk(document.body.classList.contains('big') ? '縮小' : '全螢幕放大', () => { document.body.classList.toggle('big'); render(); }), qb);
     bar.append(right); box.append(bar);
-    const q = $('div'); q.id = 'qrbox'; const qr = $('div'); qr.id = 'qr'; q.append(qr, $('div', '', '來賓掃描報到'), $('div', ''));
+    const q = $('div'); q.id = 'qrbox'; const qr = $('div'); qr.id = 'qr'; q.append(qr, $('div', '', '來賓掃描報到（點一下關閉）'), $('div', ''));
+    q.onclick = () => { qrOn = false; q.classList.remove('on'); }; if (qrOn) q.classList.add('on');
     q.lastChild.id = 'qrurl'; q.lastChild.textContent = URL_BASE; box.append(q);
     new QRCode(qr, { text: URL_BASE, width: 220, height: 220 });
     const isNew = r => fresh.has(r.row) && Date.now() - fresh.get(r.row) < 4000;
     if (!data.length) { box.append($('div', 'empty', '等待來賓掃碼報到…')); return; }
+    const qu = $('div', 'queue');
     if (todo.length) {
       const n = $('div', 'next' + (isNew(todo[0]) ? ' fresh' : ''));
       n.append($('div', 'lbl', '下一位（確認內容後按「已唱名」）'), editRow === todo[0].row ? editEl(todo[0]) : lineEl(todo[0], true));
@@ -247,10 +289,11 @@ function mc() {
         const a = $('div', 'acts'); a.append(b, editBtn(todo[0])); n.append(a);
       }
       box.append(n);
-      if (todo.length > 1) box.append($('h2', '', '後面還有 ' + (todo.length - 1) + ' 位'));
-      todo.slice(1).forEach(r => box.append(rowEl(r)));
+      if (todo.length > 1) qu.append($('h2', '', '後面還有 ' + (todo.length - 1) + ' 位'));
+      todo.slice(1).forEach(r => qu.append(rowEl(r)));
     } else box.append($('div', 'empty', '目前都唱名完了'));
-    if (done.length) { box.append($('h2', '', '已唱名')); done.forEach(r => box.append(rowEl(r))); }
+    if (done.length) { qu.append($('h2', '', '已唱名')); done.forEach(r => qu.append(rowEl(r))); }
+    if (qu.childNodes.length) box.append(qu);
     function rowEl(r) {
       const e = $('div', 'row' + (r.done ? ' is-done' : '') + (isNew(r) ? ' fresh' : ''));
       if (editRow === r.row) { e.append(editEl(r)); return e; }
