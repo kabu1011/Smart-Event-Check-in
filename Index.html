@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#f3f6f9;--ink:#10243a;--mute:#5d6f82;--line:#d5dde6;--card:#fff;--acc:#0b5cab;--new:#ffb703;--ok:#1f8a4c}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1620;--ink:#eaf1f8;--mute:#93a5b8;--line:#243445;--card:#152433;--acc:#5aa9ff;--new:#ffb703;--ok:#4cc27f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:480px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 4px;font-weight:900}
+p.sub{margin:0 0 24px;color:var(--mute)}
+label{display:block;font-weight:700;margin:16px 0 6px}
+input{width:100%;font:inherit;font-size:22px;padding:14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+small{color:var(--mute)}
+button.main{margin-top:26px;width:100%;font:inherit;font-weight:700;font-size:20px;padding:16px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+button.main:disabled{opacity:.6}
+.err{color:#d6402f;margin-top:12px;min-height:1.4em}
+.done{text-align:center;padding-top:60px}
+.done .big{font-size:30px;font-weight:900;margin-bottom:8px}
+button.ghost{font:inherit;background:none;border:1.5px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:8px;cursor:pointer}
+/* MC */
+.mc{max-width:1100px;margin:0 auto;padding:20px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.bar h1{font-size:22px;margin:0}
+.stat{color:var(--mute);font-size:16px}
+.stat b{color:var(--ink);font-size:20px}
+.next{background:var(--card);border:2px solid var(--acc);border-radius:16px;padding:28px;margin-bottom:18px}
+.next .lbl{color:var(--mute);font-size:16px;margin-bottom:6px}
+.line{font-weight:900;font-size:calc(clamp(30px,6vw,64px)*var(--z,1));line-height:1.25}
+.line .nm{color:var(--acc)}
+.row{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+.row .line{font-size:calc(clamp(20px,3vw,30px)*var(--z,1));flex:1}
+.row.fresh,.next.fresh{animation:flash 1.2s ease-out 3}
+@keyframes flash{0%{background:var(--new);}100%{background:var(--card)}}
+@media(prefers-reduced-motion:reduce){.fresh{animation:none!important;border-color:var(--new)!important}}
+button.done-btn{font:inherit;font-weight:700;font-size:18px;padding:12px 20px;border:0;border-radius:10px;background:var(--ok);color:#fff;cursor:pointer;white-space:nowrap;margin-top:16px}
+.row button.done-btn{margin:0;padding:8px 14px;font-size:16px}
+.row.is-done{opacity:.5}
+.row.is-done button{background:none;border:1px solid var(--line);color:var(--mute)}
+h2{font-size:16px;color:var(--mute);margin:24px 0 10px;font-weight:500}
+.empty{color:var(--mute);padding:40px 0;text-align:center;font-size:20px}
+.ed{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.ed input{flex:1;min-width:120px;font-size:20px;padding:10px}
+.acts{display:flex;gap:8px;align-items:center;margin-top:16px}
+.row .acts{margin:0}
+.acts .ghost{padding:12px 16px;font-size:16px}
+.pv{margin-top:22px;padding:18px;border-radius:12px;background:var(--card);border:1.5px dashed var(--line);min-height:90px}
+.pv .t{font-size:14px;color:var(--mute);margin-bottom:4px}
+.pv .l{font-size:30px;font-weight:900;line-height:1.3;word-break:break-all}
+.pv .l span{color:var(--acc)}
+body.big .row,body.big h2{display:none}
+body.big .next{min-height:72vh;display:flex;flex-direction:column;justify-content:center}
+body.big .next .line{font-size:calc(clamp(44px,11vw,170px)*var(--z,1))}
+#qrbox{display:none;background:#fff;padding:16px;border-radius:12px;margin-bottom:18px;text-align:center;color:#10243a}
+#qrbox.on{display:block}
+#qr{display:inline-block}
+#qrurl{font-size:12px;word-break:break-all;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const PAGE = <?!= JSON.stringify(page) ?>;
+const KEY = <?!= JSON.stringify(key) ?>;
+const URL_BASE = <?!= JSON.stringify(url) ?>;
+const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const app = document.getElementById('app');
+const run = google.script.run;
+
+/* ---------- 來賓報到頁 ---------- */
+function guest() {
+  const w = $('div', 'wrap'); app.append(w);
+  function form() {
+    w.replaceChildren();
+    w.append($('h1', '', '來賓報到'), $('p', 'sub', '填完按「報到」，司儀會立刻看到。'));
+    const f = {};
+    [['org', '單位 / 學校 / 機構', '例：○○國小、家長協會'], ['title', '職稱', '例：校長、會長、特助'], ['name', '姓名', '']].forEach(([k, l, ph]) => {
+      const lb = $('label', '', l); lb.htmlFor = k;
+      const i = $('input'); i.id = k; i.placeholder = ph; i.autocomplete = 'off'; i.maxLength = 40;
+      f[k] = i; w.append(lb, i);
+    });
+    const pv = $('div', 'pv'), pt = $('div', 't', '司儀會這樣唸'), pl = $('div', 'l');
+    pv.append(pt, pl);
+    const upd = () => { pl.replaceChildren(); const a = [f.org.value, f.title.value].map(x => x.trim()).filter(Boolean).join(' ');
+      if (a) pl.append(document.createTextNode(a + ' ')); const n = $('span', '', f.name.value.trim() || '姓名'); pl.append(n); };
+    Object.values(f).forEach(i => i.addEventListener('input', upd)); upd(); w.append(pv);
+    const err = $('div', 'err'), btn = $('button', 'main', '報到');
+    btn.onclick = () => {
+      if (!f.name.value.trim()) { err.textContent = '請填寫姓名'; f.name.focus(); return; }
+      btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
+      run.withSuccessHandler(() => ok(f.name.value.trim()))
+         .withFailureHandler(() => { btn.disabled = false; btn.textContent = '報到'; err.textContent = '送出失敗，請再按一次報到'; })
+         .addCheckin({ org: f.org.value, title: f.title.value, name: f.name.value });
+    };
+    w.append(err, btn);
+  }
+  function ok(name) {
+    w.replaceChildren();
+    const d = $('div', 'done');
+    d.append($('div', 'big', '報到完成'), $('p', 'sub', name + '，歡迎您！'));
+    const b = $('button', 'ghost', '幫另一位報到'); b.onclick = form; d.append(b);
+    w.append(d);
+  }
+  form();
+}
+
+/* ---------- 司儀頁 ---------- */
+function mc() {
+  const box = $('div', 'mc'); app.append(box);
+  let data = [], seen = null, fresh = new Map(), editRow = null, zoom = 1;
+  const say = r => [r.org, r.title].filter(Boolean).join(' ');
+  function lineEl(r) {
+    const l = $('div', 'line');
+    if (say(r)) l.append(document.createTextNode(say(r) + ' '));
+    l.append($('span', 'nm', r.name));
+    return l;
+  }
+  function editEl(r) {
+    const e = $('div', 'ed'), v = {};
+    [['org', '單位', r.org], ['title', '職稱', r.title], ['name', '姓名', r.name]].forEach(([k, ph, val]) => {
+      const i = $('input'); i.placeholder = ph; i.value = val || ''; v[k] = i; e.append(i);
+    });
+    const a = $('div', 'acts');
+    const sv = $('button', 'done-btn', '儲存'), cc = $('button', 'ghost', '取消');
+    sv.onclick = () => {
+      if (!v.name.value.trim()) { v.name.focus(); return; }
+      r.org = v.org.value.trim(); r.title = v.title.value.trim(); r.name = v.name.value.trim();
+      editRow = null; poll.sig = JSON.stringify(data); render();
+      run.updateCheckin(KEY, r.row, r.org, r.title, r.name);
+    };
+    cc.onclick = () => { editRow = null; render(); };
+    a.append(sv, cc); e.append(a); setTimeout(() => v.name.focus(), 0); return e;
+  }
+  function editBtn(r) { const b = $('button', 'ghost', '編輯'); b.onclick = () => { editRow = r.row; render(); }; return b; }
+  function toggle(r) {
+    r.done = !r.done; render();
+    run.markDone(KEY, r.row, r.done);
+  }
+  function render() {
+    box.replaceChildren();
+    const bar = $('div', 'bar'); bar.append($('h1', '', '司儀報到板'));
+    const todo = data.filter(r => !r.done), done = data.filter(r => r.done);
+    const st = $('div', 'stat'); st.append('已報到 ', $('b', '', data.length), '　待唱名 ', $('b', '', todo.length));
+    const mk = (t, f) => { const b = $('button', 'ghost', t); b.onclick = f; return b; };
+    const zm = (d) => () => { zoom = Math.min(2.2, Math.max(.6, zoom + d)); document.documentElement.style.setProperty('--z', zoom); };
+    const qb = $('button', 'ghost', '顯示 QR code'); qb.onclick = () => document.getElementById('qrbox').classList.toggle('on');
+    const right = $('div'); right.style.cssText = 'display:flex;gap:14px;align-items:center'; right.append(st, mk('A−', zm(-.15)), mk('A+', zm(.15)), mk(document.body.classList.contains('big') ? '縮小' : '全螢幕放大', () => { document.body.classList.toggle('big'); render(); }), qb);
+    bar.append(right); box.append(bar);
+    const q = $('div'); q.id = 'qrbox'; const qr = $('div'); qr.id = 'qr'; q.append(qr, $('div', '', '來賓掃描報到'), $('div', ''));
+    q.lastChild.id = 'qrurl'; q.lastChild.textContent = URL_BASE; box.append(q);
+    new QRCode(qr, { text: URL_BASE, width: 220, height: 220 });
+    const isNew = r => fresh.has(r.row) && Date.now() - fresh.get(r.row) < 4000;
+    if (!data.length) { box.append($('div', 'empty', '等待來賓掃碼報到…')); return; }
+    if (todo.length) {
+      const n = $('div', 'next' + (isNew(todo[0]) ? ' fresh' : ''));
+      n.append($('div', 'lbl', '下一位（確認內容後按「已唱名」）'), editRow === todo[0].row ? editEl(todo[0]) : lineEl(todo[0]));
+      if (editRow !== todo[0].row) {
+        const b = $('button', 'done-btn', '已唱名'); b.onclick = () => toggle(todo[0]);
+        const a = $('div', 'acts'); a.append(b, editBtn(todo[0])); n.append(a);
+      }
+      box.append(n);
+      if (todo.length > 1) box.append($('h2', '', '後面還有 ' + (todo.length - 1) + ' 位'));
+      todo.slice(1).forEach(r => box.append(rowEl(r)));
+    } else box.append($('div', 'empty', '目前都唱名完了'));
+    if (done.length) { box.append($('h2', '', '已唱名')); done.forEach(r => box.append(rowEl(r))); }
+    function rowEl(r) {
+      const e = $('div', 'row' + (r.done ? ' is-done' : '') + (isNew(r) ? ' fresh' : ''));
+      if (editRow === r.row) { e.append(editEl(r)); return e; }
+      const b = $('button', 'done-btn', r.done ? '取消' : '已唱名'); b.onclick = () => toggle(r);
+      const a = $('div', 'acts'); a.append(editBtn(r), b);
+      e.append(lineEl(r), a); return e;
+    }
+  }
+  function poll() {
+    run.withSuccessHandler(res => {
+      if (res && res.rows) {
+        const ids = new Set(res.rows.map(r => r.row));
+        if (seen) res.rows.forEach(r => { if (!seen.has(r.row)) fresh.set(r.row, Date.now()); });
+        const sig = JSON.stringify(res.rows), changed = sig !== poll.sig; poll.sig = sig;
+        seen = ids; data = res.rows;
+        if ((changed || !poll.once) && editRow === null) { render(); poll.once = 1; }
+      } else if (res && res.error) { box.replaceChildren($('div', 'empty', '司儀頁密碼錯誤，請在網址加上 &key=密碼')); return; }
+      setTimeout(poll, 2000);
+    }).withFailureHandler(() => setTimeout(poll, 3000)).getCheckins(KEY);
+  }
+  poll();
+}
+PAGE === 'mc' ? mc() : guest();
+</script>
+</body>
+</html>
