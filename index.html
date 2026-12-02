@@ -94,6 +94,16 @@ const KEY = (Q.get('key') || '').replace(/[^A-Za-z0-9]/g, '');
 const URL_BASE = location.origin + location.pathname;
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const app = document.getElementById('app');
+function applyCfg(c) {
+  if (!c) return false;
+  const n = { title: String(c.title || '').replace(/\\n/g, '\n'), info: c.info || '', host: c.host || '' };
+  const ch = n.title !== EVENT.title || n.info !== EVENT.info || n.host !== EVENT.host;
+  if (n.title) { EVENT.title = n.title; EVENT.info = n.info; EVENT.host = n.host; }
+  document.title = EVENT.title.replace(/\n/g, ' ');
+  return ch;
+}
+const bannerHost = $('div');
+function paintBanner() { bannerHost.replaceChildren(banner()); }
 function banner() {
   const w = $('div', 'banw'), b = $('div', 'ban'), i = $('div');
   i.append($('div', 't', EVENT.title), $('div', 'i', EVENT.info), $('div', 'h', EVENT.host));
@@ -101,6 +111,7 @@ function banner() {
 }
 const CALLS = {
   addCheckin: d => ['add', { org: d.org, title: d.title, name: d.name }],
+  getConfig: () => ['config', {}],
   getCheckins: key => ['list', { key }],
   markDone: (key, row, done) => ['done', { key, row, done: String(!!done) }],
   updateCheckin: (key, row, org, title, name) => ['update', { key, row, org, title, name }]
@@ -126,7 +137,10 @@ if (!/^https:\/\/script\.google\.com\//.test(API)) {
 
 /* ---------- 來賓報到頁 ---------- */
 function guest() {
-  const w = $('div', 'wrap'); app.append(banner(), w);
+  const w = $('div', 'wrap'); app.append(bannerHost, w);
+  let painted = false; const paint = () => { if (!painted) { painted = true; paintBanner(); } };
+  call('getConfig', []).then(r => { applyCfg(r); paint(); }, paint);
+  setTimeout(paint, 3000);
   function form() {
     w.replaceChildren();
     w.append($('h2', 'ft', '來賓報到'), $('p', 'sub', '填完按「報到」，司儀會立刻看到。'));
@@ -234,7 +248,7 @@ function mc() {
       if (res && res.rows) {
         const ids = new Set(res.rows.map(r => r.row));
         if (seen) res.rows.forEach(r => { if (!seen.has(r.row)) fresh.set(r.row, Date.now()); });
-        const sig = JSON.stringify(res.rows), changed = sig !== poll.sig; poll.sig = sig;
+        const cc = applyCfg(res.cfg), sig = JSON.stringify(res.rows), changed = sig !== poll.sig || cc; poll.sig = sig;
         seen = ids; data = res.rows;
         if ((changed || !poll.once) && editRow === null) { render(); poll.once = 1; }
       } else if (res && res.error) { box.replaceChildren($('div', 'empty', '司儀頁密碼錯誤，請在網址加上 &key=密碼')); return; }
