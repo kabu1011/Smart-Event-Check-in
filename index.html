@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<base target="_top">
 <meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -65,12 +64,39 @@ body.big .next .line{font-size:calc(clamp(44px,11vw,170px)*var(--z,1))}
 <body>
 <div id="app"></div>
 <script>
-const PAGE = <?!= JSON.stringify(page) ?>;
-const KEY = <?!= JSON.stringify(key) ?>;
-const URL_BASE = <?!= JSON.stringify(url) ?>;
+// ★ 把下面這行換成你的 Apps Script 網頁應用程式網址（結尾是 /exec）
+const API = '貼上你的 /exec 網址';
+
+const Q = new URLSearchParams(location.search);
+const PAGE = Q.get('page') === 'mc' ? 'mc' : 'checkin';
+const KEY = (Q.get('key') || '').replace(/[^A-Za-z0-9]/g, '');
+const URL_BASE = location.origin + location.pathname;
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const app = document.getElementById('app');
-const run = google.script.run;
+const CALLS = {
+  addCheckin: d => ['add', { org: d.org, title: d.title, name: d.name }],
+  getCheckins: key => ['list', { key }],
+  markDone: (key, row, done) => ['done', { key, row, done: String(!!done) }],
+  updateCheckin: (key, row, org, title, name) => ['update', { key, row, org, title, name }]
+};
+function call(name, args) {
+  const [action, params] = CALLS[name](...args);
+  const u = new URL(API); u.searchParams.set('action', action);
+  Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v == null ? '' : v));
+  u.searchParams.set('_', Date.now());
+  return fetch(u).then(r => r.json()).then(j => { if (j.error && j.error !== 'auth') throw new Error(j.error); return j; });
+}
+const run = (function mk(ok, fail) {
+  return new Proxy({}, { get: (_, n) => {
+    if (n === 'withSuccessHandler') return f => mk(f, fail);
+    if (n === 'withFailureHandler') return f => mk(ok, f);
+    return (...a) => call(n, a).then(r => ok && ok(r), e => fail && fail(e));
+  } });
+})();
+if (!/^https:\/\/script\.google\.com\//.test(API)) {
+  document.body.textContent = '尚未設定：請先把 index.html 裡的 API 換成 Apps Script 的 /exec 網址。';
+  throw new Error('API not set');
+}
 
 /* ---------- 來賓報到頁 ---------- */
 function guest() {
