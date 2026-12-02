@@ -147,6 +147,10 @@ label{margin:10px 0 4px}
 label{font-size:clamp(18px,2.8dvh,24px);margin:clamp(8px,1.6dvh,16px) 0 clamp(3px,.8dvh,8px)}
 input{font-size:clamp(24px,4dvh,34px);padding:clamp(12px,2dvh,20px) 16px;border-radius:12px}
 input::placeholder{font-size:clamp(20px,3.2dvh,28px)}
+
+.st{margin:6px 0 14px;font-size:16px;color:var(--mute)}
+.st.ok{color:var(--ok);font-weight:700}
+.st.fail{color:#d6402f;font-weight:700}
 </style>
 </head>
 <body>
@@ -185,7 +189,7 @@ function banner() {
   b.append(i); w.append(b); return w;
 }
 const CALLS = {
-  addCheckin: d => ['add', { org: d.org, title: d.title, name: d.name }],
+  addCheckin: d => ['add', { org: d.org, title: d.title, name: d.name, cid: d.cid }],
   getConfig: () => ['config', {}],
   getCheckins: key => ['list', { key }],
   markDone: (key, row, done) => ['done', { key, row, done: String(!!done) }],
@@ -233,19 +237,33 @@ function guest() {
     const err = $('div', 'err'), btn = $('button', 'main', '報到');
     btn.onclick = () => {
       if (!f.name.value.trim()) { err.textContent = '請填寫姓名'; f.name.focus(); return; }
-      btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
-      run.withSuccessHandler(() => ok(f.name.value.trim()))
-         .withFailureHandler(() => { btn.disabled = false; btn.textContent = '報到'; err.textContent = '送出失敗，請再按一次報到'; })
-         .addCheckin({ org: f.org.value, title: f.title.value, name: f.name.value });
+      const d = { org: f.org.value, title: f.title.value, name: f.name.value,
+                  cid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };
+      ok(d.name.trim(), d);
     };
     w.append(err, btn);
   }
-  function ok(name) {
+  function ok(name, d) {
     w.replaceChildren();
-    const d = $('div', 'done');
-    d.append($('div', 'tick', '✓'), $('div', 'big', '報到完成'), $('p', 'sub', name + '，歡迎蒞臨'));
-    const b = $('button', 'ghost', '幫另一位報到'); b.onclick = form; d.append(b);
-    w.append(d);
+    const box = $('div', 'done'), st = $('p', 'st', '傳送中…'), rb = $('button', 'ghost', '重新傳送');
+    rb.style.display = 'none';
+    box.append($('div', 'tick', '✓'), $('div', 'big', '報到完成'), $('p', 'sub', name + '，歡迎蒞臨'), st, rb);
+    const nb = $('button', 'ghost', '幫另一位報到'); nb.onclick = form; box.append(nb);
+    w.append(box);
+    let n = 0;
+    const setSt = (k) => {
+      st.className = 'st ' + k; rb.style.display = k === 'fail' ? '' : 'none';
+      st.textContent = k === 'ok' ? '已送達司儀' : k === 'fail' ? '網路不穩，尚未送出，請按重新傳送' : '傳送中…';
+    };
+    const go = () => {
+      n++; setSt('sending');
+      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000));
+      Promise.race([call('addCheckin', [d]), timeout])
+        .then(r => { if (r && r.error) throw new Error(r.error); setSt('ok'); })
+        .catch(() => { if (n < 6) setTimeout(go, 1200 * n); else setSt('fail'); });
+    };
+    rb.onclick = () => { n = 0; go(); };
+    go();
   }
   form();
 }
